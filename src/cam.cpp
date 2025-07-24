@@ -1,0 +1,319 @@
+#include <cam.h>
+#include <DateiManager.h>
+
+
+
+
+unsigned long lastCaptureTime = 0; // Last shooting time
+int imageCount = 1;                // File Counter
+bool camera_sign = false;          // Check camera status
+bool sd_sign = false;              // Check sd status
+int count = 1;
+sensor_t * s;
+static camera_config_t camera_config = {        
+    .pin_pwdn = PWDN_GPIO_NUM,                    
+    .pin_reset = RESET_GPIO_NUM,
+    .pin_xclk = XCLK_GPIO_NUM,
+    .pin_sccb_sda = SIOD_GPIO_NUM,
+    .pin_sccb_scl = SIOC_GPIO_NUM,
+
+    .pin_d7 = Y9_GPIO_NUM,
+    .pin_d6 = Y8_GPIO_NUM,
+    .pin_d5 = Y7_GPIO_NUM,
+    .pin_d4 = Y6_GPIO_NUM,
+    .pin_d3 = Y5_GPIO_NUM,
+    .pin_d2 = Y4_GPIO_NUM,
+    .pin_d1 = Y3_GPIO_NUM,
+    .pin_d0 = Y2_GPIO_NUM,
+    .pin_vsync = VSYNC_GPIO_NUM,
+    .pin_href = HREF_GPIO_NUM,
+    .pin_pclk = PCLK_GPIO_NUM,
+
+    .xclk_freq_hz = 20000000,
+    .ledc_timer = LEDC_TIMER_0,
+    .ledc_channel = LEDC_CHANNEL_0,
+
+    .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
+    .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
+    //FRAMESIZE_QVGA,
+    .jpeg_quality = 5, //0-63, for OV series camera sensors, lower number means higher quality
+    .fb_count = 1,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
+    .fb_location= CAMERA_FB_IN_PSRAM, 
+    
+    .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
+       
+};
+
+/*static camera_config_t camera_config_powersaveMode = {        
+    .pin_pwdn = PWDN_GPIO_NUM,                    
+    .pin_reset = RESET_GPIO_NUM,
+    .pin_xclk = XCLK_GPIO_NUM,
+    .pin_sccb_sda = SIOD_GPIO_NUM,
+    .pin_sccb_scl = SIOC_GPIO_NUM,
+
+    .pin_d7 = Y9_GPIO_NUM,
+    .pin_d6 = Y8_GPIO_NUM,
+    .pin_d5 = Y7_GPIO_NUM,
+    .pin_d4 = Y6_GPIO_NUM,
+    .pin_d3 = Y5_GPIO_NUM,
+    .pin_d2 = Y4_GPIO_NUM,
+    .pin_d1 = Y3_GPIO_NUM,
+    .pin_d0 = Y2_GPIO_NUM,
+    .pin_vsync = VSYNC_GPIO_NUM,
+    .pin_href = HREF_GPIO_NUM,
+    .pin_pclk = PCLK_GPIO_NUM,
+
+    .xclk_freq_hz = 1,
+    .ledc_timer = LEDC_TIMER_0,
+    .ledc_channel = LEDC_CHANNEL_0,
+
+    .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
+    .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
+    //FRAMESIZE_QVGA,
+    .jpeg_quality = 5, //0-63, for OV series camera sensors, lower number means higher quality
+    .fb_count = 1,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
+    .fb_location= CAMERA_FB_IN_PSRAM, 
+    
+    .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
+       
+};*/
+
+
+// Save pictures to SD card
+void photo_save(const char * fileName) {
+  // Take a photo
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("Failed to get camera frame buffer");
+    return;
+  }
+  // Save photo to file  
+  
+  writeFile(SD, fileName, fb->buf, fb->len);
+  
+  // Release image buffer
+  esp_camera_fb_return(fb);
+  //Serial.println("Photo saved to file");
+
+}
+
+// SD card write file
+void writeFile(fs::FS &fs, const char * path, uint8_t * data, size_t len){
+    Serial.printf("Writing file: %s\n", path);
+
+    File file = fs.open(path, FILE_WRITE);
+    if(!file){
+        Serial.println("Failed to open file for writing");
+        return;
+    }
+    if(file.write(data, len) == len){
+        Serial.println("File written");
+    } else {
+        Serial.println("Write failed");
+    }
+    file.close();
+}
+
+void readFile(){
+    //File file = SD.open(path, FILE_WRITE);
+
+}
+
+void initCamera() {    //erste initlailisierung, die methode  deinit die kamera am ende wieder zum energie sparen.
+   
+
+
+
+
+
+  /*camera_config_t config;
+  config.ledc_channel = LEDC_CHANNEL_0;
+  config.ledc_timer = LEDC_TIMER_0;
+  config.pin_d0 = Y2_GPIO_NUM;
+  config.pin_d1 = Y3_GPIO_NUM;
+  config.pin_d2 = Y4_GPIO_NUM;
+  config.pin_d3 = Y5_GPIO_NUM;
+  config.pin_d4 = Y6_GPIO_NUM;
+  config.pin_d5 = Y7_GPIO_NUM;
+  config.pin_d6 = Y8_GPIO_NUM;
+  config.pin_d7 = Y9_GPIO_NUM;
+  config.pin_xclk = XCLK_GPIO_NUM;
+  config.pin_pclk = PCLK_GPIO_NUM;
+  config.pin_vsync = VSYNC_GPIO_NUM;
+  config.pin_href = HREF_GPIO_NUM;
+  config.pin_sccb_sda = SIOD_GPIO_NUM;
+  config.pin_sccb_scl = SIOC_GPIO_NUM;
+  config.pin_pwdn = PWDN_GPIO_NUM;
+  config.pin_reset = RESET_GPIO_NUM;
+  config.xclk_freq_hz = 20000000;
+  config.frame_size = FRAMESIZE_240X240;
+  config.pixel_format = PIXFORMAT_JPEG; //a lot faster than rgb
+  //config.pixel_format = PIXFORMAT_RGB565; //for ai
+  config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+  config.fb_location = CAMERA_FB_IN_PSRAM;
+  config.jpeg_quality = 10;
+  config.fb_count = 1;*/
+  
+ 
+
+  // if PSRAM IC present, init with UXGA resolution and higher JPEG quality
+  //                      for larger pre-allocated frame buffer.
+  if(camera_config.pixel_format == PIXFORMAT_JPEG){
+    if(psramFound()){
+      Serial.println("init cam for image in psram");
+      camera_config.jpeg_quality = 5;
+      camera_config.fb_count = 1;
+      camera_config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+    } else {
+      // Limit the frame size when PSRAM is not available
+      camera_config.frame_size = FRAMESIZE_SVGA;
+      camera_config.fb_location = CAMERA_FB_IN_DRAM;
+    }
+  } else {
+    // Best option for face detection/recognition
+    camera_config.frame_size = FRAMESIZE_240X240;
+#if CONFIG_IDF_TARGET_ESP32S3
+    camera_config.fb_count = 1;
+#endif
+  }
+
+  // camera init
+  esp_err_t err = esp_camera_init(&camera_config);
+  if (err != ESP_OK) {
+    Serial.printf("Camera init failed with error 0x%x", err);
+    return;
+  }
+  
+  camera_sign = true; // Camera initialization check passes
+  s = esp_camera_sensor_get();
+      // in sensor.h sind settings 
+    //ausprobieren welche das beste bild erzeugen. jpeg quali von 5 ist schon sehr niedrig. dann lieber länger belichten und weniger gain. außerdem pixel binning bei hohen gain ausprobieren.
+    
+  s->set_brightness(s, 2);     // -2 to 2
+  s->set_contrast(s, -1);       // -2 to 2
+  s->set_saturation(s, 0);     // -2 to 2
+  s->set_special_effect(s, 0); // 0 to 6 (0 - No Effect, 1 - Negative, 2 - Grayscale, 3 - Red Tint, 4 - Green Tint, 5 - Blue Tint, 6 - Sepia)
+  s->set_whitebal(s, 1);       // 0 = disable , 1 = enable
+  s->set_awb_gain(s, 1);       // 0 = disable , 1 = enable
+  s->set_wb_mode(s, 0);        // 0 to 4 - if awb_gain enabled (0 - Auto, 1 - Sunny, 2 - Cloudy, 3 - Office, 4 - Home)
+  s->set_exposure_ctrl(s, 0);  // 0 = disable , 1 = enable
+  s->set_aec2(s, 0);           // 0 = disable , 1 = enable
+  s->set_ae_level(s, 0);       // -2 to 2
+  s->set_aec_value(s, 1200);    // 0 to 1200
+  s->set_gain_ctrl(s, 0);      // 0 = disable , 1 = enable
+  s->set_agc_gain(s, 20);       // 0 to 30
+  s->set_gainceiling(s, (gainceiling_t)6);  // 0 to 6
+  s->set_bpc(s, 0);            // 0 = disable , 1 = enable
+  s->set_wpc(s, 1);            // 0 = disable , 1 = enable
+  s->set_raw_gma(s, 1);        // 0 = disable , 1 = enable
+  s->set_lenc(s, 0);           // 0 = disable , 1 = enable
+  s->set_hmirror(s, 0);        // 0 = disable , 1 = enable
+  s->set_vflip(s, 0);          // 0 = disable , 1 = enable
+  s->set_dcw(s, 0);            // 0 = disable , 1 = enable
+  s->set_colorbar(s, 0);       // 0 = disable , 1 = enable
+  // Initialize SD card
+  if(!SD.begin(21)){
+    Serial.println("Card Mount Failed");
+    return;
+  }
+  uint8_t cardType = SD.cardType();
+
+  // Determine if the type of SD card is available
+  if(cardType == CARD_NONE){
+    Serial.println("No SD card attached");
+    return;
+  }
+
+  Serial.print("SD Card Type: ");
+  if(cardType == CARD_MMC){
+    Serial.println("MMC");
+  } else if(cardType == CARD_SD){
+    Serial.println("SDSC");
+  } else if(cardType == CARD_SDHC){
+    Serial.println("SDHC");
+  } else {
+    Serial.println("UNKNOWN");
+  }
+
+  sd_sign = true; // sd initialization check passes
+  imageCount = countFiles("/bilder");
+
+  
+
+
+
+
+ 
+
+
+
+  //CamPowerSave();
+}
+
+
+
+char filename[32];
+
+String takePhotoforWebsite(){
+    takePhotoToSD();
+    return filename;
+}
+
+void takePhotoToSD() {        //takes photos and saves them to the sd card via photo_save
+  // Camera & SD available, start taking pictures
+  //CamFullPower();
+  if(camera_sign && sd_sign){  
+
+    sprintf(filename, "/bilder/image%d.jpg", imageCount);
+    photo_save(filename);
+    Serial.printf("Saved picture：%s\n", filename);      
+    imageCount++;   
+
+    
+    //CamPowerSave();
+    } else{        
+
+      Serial.println("camera not active!! - - - trying to initialize");
+      //initCamera();
+    } 
+  
+
+}
+
+/*void CamPowerSave(){ 
+  
+  
+  esp_err_t err = esp_camera_deinit();
+  if (err != ESP_OK) {
+    Serial.printf("Camera init failed with error 0x%x", err);
+    return;
+  }
+
+  
+
+  //esp_err_t err2 = esp_camera_init(&camera_config_powersaveMode);
+  if (err2 != ESP_OK) {
+    Serial.printf("Camera init failed with error 0x%x", err2);
+    return;
+  }
+}
+
+void CamFullPower(){
+
+  esp_err_t err = esp_camera_deinit();
+  if (err != ESP_OK) {
+    Serial.printf("Camera init failed with error 0x%x", err);
+    return;
+  }
+
+ 
+
+
+
+
+    esp_err_t err2 = esp_camera_init(&camera_config);
+  if (err2 != ESP_OK) {
+    Serial.printf("Camera init failed with error 0x%x", err2);
+    return;
+  }
+}*/
