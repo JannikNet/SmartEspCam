@@ -1,6 +1,19 @@
 {
     "C_Cpp.errorSquiggles": "enabled",
     "files.associations": {
-        "task.h": "c"
+        "task.h": "c",
+        "array": "cpp",
+        "string": "cpp",
+        "vector": "cpp",
+        "string_view": "cpp",
+        "functional": "cpp",
+        "iomanip": "cpp",
+        "istream": "cpp",
+        "limits": "cpp",
+        "ostream": "cpp",
+        "ratio": "cpp",
+        "sstream": "cpp",
+        "streambuf": "cpp",
+        "cstring": "cpp"
     }
 }
