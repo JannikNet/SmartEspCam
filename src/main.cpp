@@ -45,8 +45,10 @@ void loop() {}
 
 
 void Task1( void * parameter){            //aktuell nur für das blinken der led zuständig.
-  int pirStatus =0;
+  int pirStatus = 0;
   int lastState = LED_State;
+  int listenCounter = 0;
+  int pirWert = 0;
   while (1){
 /*
     pirStatus = lesePir();
@@ -75,21 +77,8 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       vTaskDelay(200);
       }
     }*/
-    vTaskDelay(4000); 
-    Serial.println("run ai");
-    run_AI_Model();
-    //Serial.println("take photo");
-    //takePhotoToSD();
-    vTaskDelay(1000); 
-  }
-}
 
-void Task2( void * parameter){      //horcht nach neuen clients der website.
-  int listenCounter=0;
-  int pirWert=0;
-  while(1){
     
-    /*
     
     listenCounter++;
     if((listenCounter%200)==0){      //prints line only once every 20th time.      
@@ -108,8 +97,10 @@ void Task2( void * parameter){      //horcht nach neuen clients der website.
       if(pirWert>=1){
         
         if(pictureMotionFlag==0){          
-          Serial.println("take photo");
-          takePhotoToSD();
+          //Serial.println("take photo");
+          //takePhotoToSD();
+          Serial.println("run ai");
+          run_AI_Model();
           pictureMotionFlag=1;
         }        
       }else {        
@@ -118,10 +109,23 @@ void Task2( void * parameter){      //horcht nach neuen clients der website.
     }
     if(listenCounter==600){ //600 = 600*100ms = 60 sek
       listenCounter=1;
-      takePhotoToSD();
+      //takePhotoToSD();
     }
       
-    */
+    
+    
+
+
+    //Serial.println("take photo");
+    //takePhotoToSD();
+    vTaskDelay(1000); 
+  }
+}
+
+void Task2( void * parameter){     //horcht nach neuen clients der website.
+  while(1){
+    
+    
 
     Website();
     vTaskDelay(100);
@@ -131,21 +135,22 @@ void Task2( void * parameter){      //horcht nach neuen clients der website.
 
 void app_main(void){
 
-  xTaskCreate(
+  xTaskCreatePinnedToCore(
     Task1,   /* Task function. */
     "Task1",     /* name of task. */
     80000,       /* Stack size of task */
     NULL,        /* parameter of the task */
-    0,           /* priority of the task */
-    &Task1handle);     /* Task handle to keep track of created task */  
+    5,           /* priority of the task */
+    &Task1handle,
+    1);     /* Task handle to keep track of created task */  
   
   xTaskCreatePinnedToCore(
     Task2,   /* Task function. */
     "Task2",     /* name of task. */
     8048,       /* Stack size of task */
     NULL,        /* parameter of the task */
-    0,           /* priority of the task */
+    1,           /* priority of the task */
     &Task2handle,
-    1);     /* Task handle to keep track of created task */
+    0);     /* Task handle to keep track of created task */
 
 }

@@ -77,7 +77,7 @@ void startup_AI_Moddel(){
 
 void run_AI_Model(){
     Serial.print("get pic for ai model...");
-    vTaskDelay(500);
+    vTaskDelay(100);
   // Get image from provider.
   if (kTfLiteOk != GetImage(error_reporter, kNumCols, kNumRows, kNumChannels,
                             input->data.int8)) {
@@ -86,7 +86,7 @@ void run_AI_Model(){
   }
 
     Serial.print("image taken ... runing ai now...");
-    vTaskDelay(500);
+    vTaskDelay(100);
     // Run the model on this input and make sure it succeeds.
   if (kTfLiteOk != interpreter->Invoke()) {
     TF_LITE_REPORT_ERROR(error_reporter, "Invoke failed.");
@@ -94,7 +94,7 @@ void run_AI_Model(){
   }
 
     Serial.print("ai finished... calculating results..");
-    vTaskDelay(500);
+    vTaskDelay(100);
 
   TfLiteTensor* output = interpreter->output(0);
 
