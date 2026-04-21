@@ -1,6 +1,7 @@
 #include <DateiManager.h>
 
-static int znummer;
+// RTC_DATA_ATTR bewirkt, dass die Variable den Deep Sleep überlebt
+static RTC_DATA_ATTR int znummer = 0; 
 static int SD_state=0;
 static int *LED;
 
@@ -16,6 +17,7 @@ void StartDM(int *LED_State){
     Serial.println("Critical error coudnt acces sdCard at Setup");
   };
 }
+
 int countFiles(const char * startpunkt){
    Serial.println("starte count der datein.");
    int counterFiles=0;
@@ -82,7 +84,6 @@ File LeseDatei(const char *path){ //im prinzip SD.open
       *LED = 3;      
       return File();
    }   
-
  return SD.open(path, FILE_READ);
 }
 
@@ -129,20 +130,10 @@ void Logbuch(int zeile){//schreibt die übergeben nummer an der nächste stelle 
       *LED = 3;
       return;
    }
-
    File logbuch = SD.open("/Log.txt",FILE_APPEND); 
-   if(znummer<1){      
-      logbuch.println(" ");
-      logbuch.println(" ");
-      logbuch.println("- - - - - - - Neuer eintrag - - - - - - -");
-      logbuch.println(" ");
-      logbuch.println(" ");
-   }
-
    znummer++;
    logbuch.print(znummer);     
    logbuch.println(zeile);
    logbuch.flush();
    logbuch.close();
 }
-      

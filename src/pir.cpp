@@ -1,6 +1,6 @@
 #include <pir.h>
 
-int pirPin = 2; //  gpio3 ist D2 | gpio2 ist D1
+int pirPin = 3; //  gpio3 ist D2 | gpio2 ist D1
 
 void initPir(){
     pinMode(pirPin, INPUT_PULLDOWN);

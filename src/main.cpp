@@ -21,6 +21,10 @@ int LED_State =2;
 String IP;
 uint8_t pictureMotionFlag= false;
 
+// Zeitsteuerung für Energiesparmodus
+unsigned long lastActivityTime = 0;
+const unsigned long SLEEP_TIMEOUT_MS = 30000; // 30 Sekunden Inaktivität bis Deep Sleep
+
 void setup() {
   Serial.begin(115200);  
   pinMode(LED_BUILTIN,OUTPUT);    
@@ -28,7 +32,7 @@ void setup() {
   StartDM(&LED_State);                    //startet den DateiManager (LED_State als status anzeige)
   WebsiteBegin(&LED_State);  
   
-  //initPir(); 
+  initPir(); 
   vTaskDelay(2000);  
   Serial.println("setup cam");   
   initCamera();
@@ -37,6 +41,8 @@ void setup() {
  
   Logbuch("Setup abgeschlossen");   
   Logbuch(String(LED_State));  
+
+  lastActivityTime = millis();
   app_main(); //startet die Threads
   }
 
@@ -45,7 +51,7 @@ void loop() {}
 
 
 void Task1( void * parameter){            //aktuell nur für das blinken der led zuständig.
-  int pirStatus = 0;
+
   int lastState = LED_State;
   int listenCounter = 0;
   int pirWert = 0;
