@@ -17,7 +17,6 @@ void StartDM(int *LED_State){
     Serial.println("Critical error coudnt acces sdCard at Setup");
   };
 }
-
 int countFiles(const char * startpunkt){
    Serial.println("starte count der datein.");
    int counterFiles=0;

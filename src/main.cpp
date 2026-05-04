@@ -5,6 +5,7 @@
 
 #include <DateiManager.h>
 #include <pir.h>
+#include <esp_sleep.h> // Hinzugefügt für ESP-IDF Deep Sleep API
 
 // put function declarations here:
 TaskHandle_t Task1handle;
@@ -101,7 +102,8 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       Logbuch(pir);
       
       if(pirWert>=1){
-        
+        lastActivityTime = millis(); // Reset Sleep-Timer bei detektierter Bewegung
+
         if(pictureMotionFlag==0){          
           //Serial.println("take photo");
           //takePhotoToSD();
@@ -118,8 +120,14 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       //takePhotoToSD();
     }
       
-    
-    
+    // Überprüfung für Energiesparmodus (Deep Sleep)
+    if ((millis() - lastActivityTime) > SLEEP_TIMEOUT_MS) {
+      Serial.println("Inaktivitaet erkannt. Gehe in Deep Sleep...");
+      Logbuch("Deep Sleep gestartet");
+      
+      configPirWakeup();      // PIR als Wakeup-Quelle konfigurieren
+      esp_deep_sleep_start(); // ESP32-S3 schlafen legen (wartet hier auf Reset durch PIR)
+    }
 
 
     //Serial.println("take photo");
