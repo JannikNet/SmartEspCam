@@ -140,8 +140,7 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
 }
 
 void Task2( void * parameter){     //horcht nach neuen clients der website.
-  while(1){
-    
+  while(1){    
     
 
     Website();
