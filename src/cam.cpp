@@ -350,17 +350,20 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
      
     }
   }
+
+  /*
   for (int i = 0; i < kNumRows; i++) {
    for (int j = 0; j < kNumCols; j++) {
    Logbuch("(" + String(image_data[i * kNumCols + j]) + "),");
    }
    Logbuch("\n");
-  }
+  }*/
   
   TF_LITE_REPORT_ERROR(error_reporter, "Image Captured\n");
   // We have initialised camera to grayscale
   // Just quantize to int8_t
 
+  
   for (int i = 0; i < image_width * image_height; i++) {
     image_data[i] = ((uint8_t *) fb->buf)[i] ^ 0x80;
   }

@@ -93,8 +93,6 @@ void run_AI_Model(){
     return;
   }
 
-    Serial.print("ai finished... calculating results..");
-    vTaskDelay(100);
 
   TfLiteTensor* output = interpreter->output(0);
 

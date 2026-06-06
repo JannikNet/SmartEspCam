@@ -56,6 +56,8 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
   int lastState = LED_State;
   int listenCounter = 0;
   int pirWert = 0;
+        Serial.println("run ai");
+        run_AI_Model();
   while (1){
 /*
     pirStatus = lesePir();
@@ -100,6 +102,8 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       sprintf(pir, "Pir: %d",pirWert);
       Serial.println(pir);
       Logbuch(pir);
+                Serial.println("run ai");
+          run_AI_Model();
       
       if(pirWert>=1){
         lastActivityTime = millis(); // Reset Sleep-Timer bei detektierter Bewegung
@@ -107,8 +111,7 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
         if(pictureMotionFlag==0){          
           //Serial.println("take photo");
           //takePhotoToSD();
-          Serial.println("run ai");
-          run_AI_Model();
+
           pictureMotionFlag=1;
         }        
       }else {        
