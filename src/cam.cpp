@@ -350,11 +350,7 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
      
     }
   }
-  
-  for (int i = 0; i < image_width * image_height; i++) {
-    image_data[i] = ((uint8_t *) fb->buf)[i] ^ 0x80;
-  }
-
+   
   /*
   for (int i = 0; i < kNumRows; i++) {
    for (int j = 0; j < kNumCols; j++) {
