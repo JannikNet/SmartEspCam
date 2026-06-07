@@ -373,33 +373,7 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
   /* here the esp camera can give you grayscale image directly */
   return kTfLiteOk;
 }
-// Gibt das AI-Eingabebild als ASCII-Art auf Serial aus.
-// Aufruf nach GetImage() zum Debuggen.
-void debugPrintImage(const int8_t* data, int width, int height) {
-  // Stats
-  int32_t sum = 0;
-  int8_t vmin = 127, vmax = -128;
-  for (int i = 0; i < width * height; i++) {
-    sum += data[i];
-    if (data[i] < vmin) vmin = data[i];
-    if (data[i] > vmax) vmax = data[i];
-  }
-  Serial.printf("\n--- AI Image | %dx%d | min=%d max=%d mean=%d ---\n",
-                width, height, vmin, vmax, (int)(sum / (width * height)));
 
-  // ASCII-Art (jeden 2. Pixel in X und Y → 48x48 Zeichen)
-  const char* map = "  ..::--==++**##@@";  // 18 Stufen, dunkel→hell
-  const int nchars = 18;
-  for (int y = 0; y < height; y += 2) {
-    for (int x = 0; x < width; x += 2) {
-      int idx = (data[y * width + x] + 128) * nchars / 256;
-      if (idx >= nchars) idx = nchars - 1;
-      Serial.print(map[idx]);
-    }
-    Serial.println();
-  }
-  Serial.println("--- End ---\n");
-}
 // Holt einen Frame und konvertiert ihn zu JPEG.
 // Der Aufrufer MUSS *out per free() freigeben. true bei Erfolg.
 bool captureJpeg(uint8_t **out, size_t *out_len) {
