@@ -1,7 +1,7 @@
 #include <cam.h>
 #include <DateiManager.h>
 #include <model_settings.h>
-
+#include "img_converters.h"   
 
 
 unsigned long lastCaptureTime = 0; // Last shooting time
@@ -30,7 +30,7 @@ static camera_config_t camera_config = {
     .pin_href = HREF_GPIO_NUM,
     .pin_pclk = PCLK_GPIO_NUM,
 
-    .xclk_freq_hz = 6000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
+    .xclk_freq_hz = 10000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
@@ -135,11 +135,11 @@ void initCamera() {    //erste initlailisierung, die methode  deinit die kamera 
   s->set_whitebal(s, 1);       // 0 = disable , 1 = enable
   s->set_awb_gain(s, 1);       // 0 = disable , 1 = enable
   s->set_wb_mode(s, 0);        // 0 to 4 - if awb_gain enabled (0 - Auto, 1 - Sunny, 2 - Cloudy, 3 - Office, 4 - Home)
-  s->set_exposure_ctrl(s, 0);  // 0 = disable , 1 = enable
+  s->set_exposure_ctrl(s, 1);  // 0 = disable , 1 = enable
   s->set_aec2(s, 0);           // 0 = disable , 1 = enable
   s->set_ae_level(s, 0);       // -2 to 2
   s->set_aec_value(s, 1200);    // 0 to 1200
-  s->set_gain_ctrl(s, 0);      // 0 = disable , 1 = enable
+  s->set_gain_ctrl(s, 1);      // 0 = disable , 1 = enable
   s->set_agc_gain(s, 20);       // 0 to 30
   s->set_gainceiling(s, (gainceiling_t)4);  // 0 to 6
   s->set_bpc(s, 0);            // 0 = disable , 1 = enable
@@ -332,7 +332,8 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
   for (int i = 0; i < kNumRows; i++) {
     for (int j = 0; j < kNumCols; j++) {
       uint16_t pixel = ((uint16_t *) (fb->buf))[i * kNumCols + j];
-
+      //Serial.print("( ");
+      //Serial.print(pixel);
       // for inference
       uint8_t hb = pixel & 0xFF;
       uint8_t lb = pixel >> 8;
@@ -345,12 +346,14 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
        * for effiency we use some tricks on this + quantize to [-128, 127]
        */
       int8_t grey_pixel = ((305 * r + 600 * g + 119 * b) >> 10) - 128;
-
+     //Serial.print(" | ");
+      //Serial.print(grey_pixel);
+      //Serial.print(" )");
      image_data[i * kNumCols + j] = grey_pixel;
      
-    }
+    }    
   }
-   
+  
   /*
   for (int i = 0; i < kNumRows; i++) {
    for (int j = 0; j < kNumCols; j++) {
@@ -396,4 +399,32 @@ void debugPrintImage(const int8_t* data, int width, int height) {
     Serial.println();
   }
   Serial.println("--- End ---\n");
+}
+// Holt einen Frame und konvertiert ihn zu JPEG.
+// Der Aufrufer MUSS *out per free() freigeben. true bei Erfolg.
+bool captureJpeg(uint8_t **out, size_t *out_len) {
+  if (!camera_sign) {
+    Serial.println("captureJpeg: camera nicht initialisiert");
+    return false;
+  }
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("captureJpeg: kein framebuffer");
+    return false;
+  }
+
+  bool ok;
+  if (fb->format == PIXFORMAT_JPEG) {
+    // schon JPEG -> kopieren, damit fb sofort zurück kann
+    *out = (uint8_t *)malloc(fb->len);
+    ok = (*out != nullptr);
+    if (ok) { memcpy(*out, fb->buf, fb->len); *out_len = fb->len; }
+  } else {
+    // RGB565 / grayscale / yuv -> JPEG (quality 80)
+    ok = frame2jpg(fb, 80, out, out_len);
+    if (!ok) Serial.println("captureJpeg: frame2jpg fehlgeschlagen");
+  }
+
+  esp_camera_fb_return(fb);
+  return ok;
 }

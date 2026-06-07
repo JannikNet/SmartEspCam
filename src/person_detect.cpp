@@ -85,9 +85,7 @@ void run_AI_Model(){
     return;
   }
 
-  debugPrintImage(input->data.int8, kNumCols, kNumRows);  // ← hier einfügen
-
-  Serial.print("image taken ... runing ai now...");
+    Serial.print("image taken ... runing ai now...");
     vTaskDelay(100);
     // Run the model on this input and make sure it succeeds.
   if (kTfLiteOk != interpreter->Invoke()) {

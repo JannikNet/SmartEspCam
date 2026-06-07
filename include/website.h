@@ -11,3 +11,5 @@ void handleRoot();
 void handleNotFound();
 void handleLed(int neuerstatus,int *LED_State);
 void handleLogbuch();
+void handleCapture();
+void handleCamDebug();

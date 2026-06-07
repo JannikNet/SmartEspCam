@@ -16,6 +16,8 @@ String imagePath;
 void WebsiteBegin(int * LED_State){    //server.begin starts the website
 
   server.on("/", handleRoot);  
+  server.on("/capture",  handleCapture);
+server.on("/camdebug", handleCamDebug);
 
   //hier sind 3 set methoden als beispiel get methoden sind komplexer und werden nur gemacht falls notwending
   //eine mögliche lösung wäre es das file der website änderbar zu haben und dann bestimmte knöpe rot oder grün
@@ -188,3 +190,37 @@ void handleNotFound() {
       Serial.println("");
     }  
   }*/
+ // Liefert den aktuellen Frame als JPEG
+void handleCapture() {
+  uint8_t *jpg = nullptr;
+  size_t jpg_len = 0;
+  if (!captureJpeg(&jpg, &jpg_len)) {
+    server.send(500, "text/plain", "camera capture failed");
+    return;
+  }
+  server.setContentLength(jpg_len);
+  server.send(200, "image/jpeg", "");
+  server.client().write(jpg, jpg_len);   // binär raus
+  free(jpg);
+}
+
+// Debug-Seite, komplett aus dem Code generiert -> braucht KEINE SD-Karte
+void handleCamDebug() {
+  String html =
+    "<!DOCTYPE html><html><head>"
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<title>Cam Debug</title></head>"
+    "<body style='text-align:center;font-family:sans-serif'>"
+    "<h2>Sensor Debug</h2>"
+    "<p><img id='cam' src='/capture' "
+    "style='width:288px;image-rendering:pixelated;border:1px solid #888'></p>"
+    "<p><button onclick=\"document.getElementById('cam').src='/capture?t='+Date.now()\">"
+    "Neues Bild</button></p>"
+    "<label><input type='checkbox' id='auto' onchange='toggle()'> Auto-Refresh (1s)</label>"
+    "<script>let iv=null;function toggle(){"
+    "if(document.getElementById('auto').checked){"
+    "iv=setInterval(()=>{document.getElementById('cam').src='/capture?t='+Date.now();},1000);"
+    "}else{clearInterval(iv);}}</script>"
+    "</body></html>";
+  server.send(200, "text/html", html);
+}
