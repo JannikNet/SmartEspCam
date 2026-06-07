@@ -77,15 +77,17 @@ void startup_AI_Moddel(){
 
 void run_AI_Model(){
     Serial.print("get pic for ai model...");
-    vTaskDelay(100);
-  // Get image from provider.
+  vTaskDelay(100);
+
   if (kTfLiteOk != GetImage(error_reporter, kNumCols, kNumRows, kNumChannels,
                             input->data.int8)) {
     TF_LITE_REPORT_ERROR(error_reporter, "Image capture failed.");
     return;
   }
 
-    Serial.print("image taken ... runing ai now...");
+  debugPrintImage(input->data.int8, kNumCols, kNumRows);  // ← hier einfügen
+
+  Serial.print("image taken ... runing ai now...");
     vTaskDelay(100);
     // Run the model on this input and make sure it succeeds.
   if (kTfLiteOk != interpreter->Invoke()) {

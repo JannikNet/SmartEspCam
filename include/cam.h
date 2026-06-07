@@ -26,3 +26,4 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width,
 size_t jpgCallBack(void * args, size_t index, const void* data, size_t len);
 void save_grayscale(camera_fb_t *fb);
 void saveGrayscaleAsJpg(camera_fb_t *fb, const char *path);
+void debugPrintImage(const int8_t* data, int width, int height);

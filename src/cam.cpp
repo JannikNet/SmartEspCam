@@ -30,7 +30,7 @@ static camera_config_t camera_config = {
     .pin_href = HREF_GPIO_NUM,
     .pin_pclk = PCLK_GPIO_NUM,
 
-    .xclk_freq_hz = 20000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
+    .xclk_freq_hz = 6000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
@@ -351,7 +351,7 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
     }
   }
   
-   for (int i = 0; i < image_width * image_height; i++) {
+  for (int i = 0; i < image_width * image_height; i++) {
     image_data[i] = ((uint8_t *) fb->buf)[i] ^ 0x80;
   }
 
@@ -373,4 +373,31 @@ TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, in
   esp_camera_fb_return(fb);
   /* here the esp camera can give you grayscale image directly */
   return kTfLiteOk;
+}
+// Gibt das AI-Eingabebild als ASCII-Art auf Serial aus.
+// Aufruf nach GetImage() zum Debuggen.
+void debugPrintImage(const int8_t* data, int width, int height) {
+  // Stats
+  int32_t sum = 0;
+  int8_t vmin = 127, vmax = -128;
+  for (int i = 0; i < width * height; i++) {
+    sum += data[i];
+    if (data[i] < vmin) vmin = data[i];
+    if (data[i] > vmax) vmax = data[i];
+  }
+  Serial.printf("\n--- AI Image | %dx%d | min=%d max=%d mean=%d ---\n",
+                width, height, vmin, vmax, (int)(sum / (width * height)));
+
+  // ASCII-Art (jeden 2. Pixel in X und Y → 48x48 Zeichen)
+  const char* map = "  ..::--==++**##@@";  // 18 Stufen, dunkel→hell
+  const int nchars = 18;
+  for (int y = 0; y < height; y += 2) {
+    for (int x = 0; x < width; x += 2) {
+      int idx = (data[y * width + x] + 128) * nchars / 256;
+      if (idx >= nchars) idx = nchars - 1;
+      Serial.print(map[idx]);
+    }
+    Serial.println();
+  }
+  Serial.println("--- End ---\n");
 }
