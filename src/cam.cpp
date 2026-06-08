@@ -34,8 +34,8 @@ static camera_config_t camera_config = {
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
-    .pixel_format = PIXFORMAT_RGB565, //YUV422,GRAYSCALE,RGB565,JPEG
-    .frame_size = FRAMESIZE_QQVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
+    .pixel_format = PIXFORMAT_GRAYSCALE, //YUV422,GRAYSCALE,RGB565,JPEG
+    .frame_size = FRAMESIZE_96X96,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
     //FRAMESIZE_QVGA,
     .jpeg_quality = 12, //0-63, for OV series camera sensors, lower number means higher quality
     .fb_count = 2,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
@@ -324,53 +324,15 @@ void CamFullPower(){
 TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, int image_height, int channels, int8_t* image_data) {
   camera_fb_t* fb = esp_camera_fb_get();
   if (!fb) {
-    Serial.println("no framebuffer recieved when trying to capture for ai");
+    
     return kTfLiteError;
-  } 
-
-  // code for display support repurposed as image converter for rgb to grayscale
-  for (int i = 0; i < kNumRows; i++) {
-    for (int j = 0; j < kNumCols; j++) {
-      uint16_t pixel = ((uint16_t *) (fb->buf))[i * kNumCols + j];
-      //Serial.print("( ");
-      //Serial.print(pixel);
-      // for inference
-      uint8_t hb = pixel & 0xFF;
-      uint8_t lb = pixel >> 8;
-      uint8_t r = (lb & 0x1F) << 3;
-      uint8_t g = ((hb & 0x07) << 5) | ((lb & 0xE0) >> 3);
-      uint8_t b = (hb & 0xF8);
-
-      /**
-       * Gamma corected rgb to greyscale formula: Y = 0.299R + 0.587G + 0.114B
-       * for effiency we use some tricks on this + quantize to [-128, 127]
-       */
-      int8_t grey_pixel = ((305 * r + 600 * g + 119 * b) >> 10) - 128;
-     //Serial.print(" | ");
-      //Serial.print(grey_pixel);
-      //Serial.print(" )");
-     image_data[i * kNumCols + j] = grey_pixel;
-     
-    }    
   }
-  
-  /*
-  for (int i = 0; i < kNumRows; i++) {
-   for (int j = 0; j < kNumCols; j++) {
-   Logbuch("(" + String(image_data[i * kNumCols + j]) + "),");
-   }
-   Logbuch("\n");
-  }*/
-  
-  //TF_LITE_REPORT_ERROR(error_reporter, "Image Captured\n");
-  // We have initialised camera to grayscale
-  // Just quantize to int8_t
 
-  
- 
+  for (int i = 0; i < image_width * image_height; i++) {
+    image_data[i] = ((uint8_t *) fb->buf)[i] ^ 0x80;
+  }
 
   esp_camera_fb_return(fb);
-  /* here the esp camera can give you grayscale image directly */
   return kTfLiteOk;
 }
 

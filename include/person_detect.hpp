@@ -15,4 +15,4 @@
 #include <cam.h>
 
 void startup_AI_Moddel();
-void run_AI_Model();
+float run_AI_Model();

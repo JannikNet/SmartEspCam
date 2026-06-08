@@ -2,10 +2,11 @@
 #include <connectWiFi.h>
 #include <cam.h>
 #include <person_detect.hpp>
+#include "hue.h"
 
 #include <DateiManager.h>
 #include <pir.h>
-#include <esp_sleep.h> // Hinzugefügt für ESP-IDF Deep Sleep API
+#include <esp_sleep.h> 
 
 // put function declarations here:
 TaskHandle_t Task1handle;
@@ -21,6 +22,9 @@ int result;
 int LED_State =2;
 String IP;
 uint8_t pictureMotionFlag= false;
+float person_score_f=0;
+const String HUE_USERNAME = "SW6z84pycN7EhUICy-6tMKRlLhMiw1AGTD9OIhhn";  // ← nach Registrierung ersetzen
+const int    LICHT_ID     = 4;   
 
 // Zeitsteuerung für Energiesparmodus
 unsigned long lastActivityTime = 0;
@@ -32,9 +36,23 @@ void setup() {
   connectWiFi(&IP);  
   StartDM(&LED_State);                    //startet den DateiManager (LED_State als status anzeige)
   WebsiteBegin(&LED_State);  
-  
   initPir(); 
-  vTaskDelay(2000);  
+  
+
+   
+ 
+   //hueDiscoverLights(HUE_USERNAME);
+ 
+   hueSetLight(HUE_USERNAME, LICHT_ID, true);   // AN
+   delay(3000);
+   hueSetLight(HUE_USERNAME, LICHT_ID, false);  // AUS
+ 
+   // Helligkeit setzen (Lampe muss AN sein):
+   // hueSetLight(HUE_USERNAME, LICHT_ID, true);
+   // hueSetBrightness(HUE_USERNAME, LICHT_ID, 128);          // 50% hell
+  
+  
+  //vTaskDelay(2000);  
   Serial.println("setup cam");   
   initCamera();
   Serial.println("setup ai");   
@@ -102,8 +120,13 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       sprintf(pir, "Pir: %d",pirWert);
       Serial.println(pir);
       Logbuch(pir);
-                Serial.println("run ai");
-          run_AI_Model();
+          Serial.println("run ai");
+          person_score_f =  run_AI_Model();
+         if(person_score_f >= 0.5) {
+          hueSetLight(HUE_USERNAME, LICHT_ID, true);
+         }else{
+           hueSetLight(HUE_USERNAME, LICHT_ID, false);
+         }
       
       if(pirWert>=1){
         lastActivityTime = millis(); // Reset Sleep-Timer bei detektierter Bewegung
@@ -124,7 +147,7 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
     }
       
     // Überprüfung für Energiesparmodus (Deep Sleep)
-    if ((millis() - lastActivityTime) > SLEEP_TIMEOUT_MS) {
+    if ((millis() - lastActivityTime) > SLEEP_TIMEOUT_MS && person_score_f < 0.5) {
       Serial.println("Inaktivitaet erkannt. Gehe in Deep Sleep...");
       Logbuch("Deep Sleep gestartet");
       

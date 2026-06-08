@@ -75,14 +75,14 @@ void startup_AI_Moddel(){
   input = interpreter->input(0);
 }
 
-void run_AI_Model(){
+float run_AI_Model(){
     Serial.print("get pic for ai model...");
   vTaskDelay(100);
 
   if (kTfLiteOk != GetImage(error_reporter, kNumCols, kNumRows, kNumChannels,
                             input->data.int8)) {
     TF_LITE_REPORT_ERROR(error_reporter, "Image capture failed.");
-    return;
+    return 0.0;
   }
 
     Serial.print("image taken ... runing ai now...");
@@ -90,7 +90,7 @@ void run_AI_Model(){
     // Run the model on this input and make sure it succeeds.
   if (kTfLiteOk != interpreter->Invoke()) {
     TF_LITE_REPORT_ERROR(error_reporter, "Invoke failed.");
-    return;
+    return 0.0 ;
   }
 
 
@@ -111,6 +111,6 @@ void run_AI_Model(){
     Serial.print("Person score: "); Serial.println(person_score_f);
     Serial.print("no_Person score: "); Serial.println(no_person_score_f);
     vTaskDelay(1);
-
+    return person_score_f;
 
 }
