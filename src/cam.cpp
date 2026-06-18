@@ -1,7 +1,8 @@
-#include <cam.h>
 #include <DateiManager.h>
 #include <model_settings.h>
 #include "img_converters.h"   
+#include "cam.h"
+#include "esp_log.h"
 
 
 unsigned long lastCaptureTime = 0; // Last shooting time
@@ -9,6 +10,7 @@ int imageCount = 1;                // File Counter
 bool camera_sign = false;          // Check camera status
 bool sd_sign = false;              // Check sd status
 int count = 1;
+static const char *TAG = "cam_modul";
 sensor_t * s;
 char filename[32];
 static camera_config_t camera_config = {        
@@ -30,14 +32,14 @@ static camera_config_t camera_config = {
     .pin_href = HREF_GPIO_NUM,
     .pin_pclk = PCLK_GPIO_NUM,
 
-    .xclk_freq_hz = 10000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
+    .xclk_freq_hz = 15000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
     .pixel_format = PIXFORMAT_GRAYSCALE, //YUV422,GRAYSCALE,RGB565,JPEG
     .frame_size = FRAMESIZE_96X96,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
     //FRAMESIZE_QVGA,
-    .jpeg_quality = 12, //0-63, for OV series camera sensors, lower number means higher quality
+    .jpeg_quality = 10, //0-63, for OV series camera sensors, lower number means higher quality
     .fb_count = 2,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
     .fb_location= CAMERA_FB_IN_PSRAM, 
     
@@ -81,7 +83,7 @@ static camera_config_t camera_config = {
 
 
 
-void initCamera() {    //erste initlailisierung, die methode  deinit die kamera am ende wieder zum energie sparen.  
+int initCamera() {    //erste initlailisierung, die methode  deinit die kamera am ende wieder zum energie sparen.  
 
   /*camera_config_t config;
   config.ledc_channel = LEDC_CHANNEL_0;
@@ -117,10 +119,8 @@ void initCamera() {    //erste initlailisierung, die methode  deinit die kamera 
   // camera init
   esp_err_t err = esp_camera_init(&camera_config);
   if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
-    return;
-  }else{
-    Serial.println("Camera init succesfull");
+    ESP_LOGE(TAG, "Camera init failed with error 0x%x", err);
+    return -1;
   }
   
   camera_sign = true; // Camera initialization check passes
@@ -153,14 +153,14 @@ void initCamera() {    //erste initlailisierung, die methode  deinit die kamera 
   // Initialize SD card
   if(!SD.begin(21)){
     Serial.println("Card Mount Failed");
-    return;
+    return -1;
   }
   uint8_t cardType = SD.cardType();
 
   // Determine if the type of SD card is available
   if(cardType == CARD_NONE){
     Serial.println("No SD card attached");
-    return;
+    return -1;
   }
 
   Serial.print("SD Card Type: ");
@@ -176,6 +176,7 @@ void initCamera() {    //erste initlailisierung, die methode  deinit die kamera 
 
   sd_sign = true; // sd initialization check passes
   imageCount = countFiles("/bilder");
+  return 0 ;
   //CamPowerSave();
 }
 
@@ -321,13 +322,15 @@ void CamFullPower(){
 }*/
 
 // Get an image from the camera module
-TfLiteStatus GetImage(tflite::ErrorReporter* error_reporter, int image_width, int image_height, int channels, int8_t* image_data) {
-  camera_fb_t* fb = esp_camera_fb_get();
+TfLiteStatus GetImage(int image_width, int image_height, int channels, int8_t* image_data) {
+   camera_fb_t* fb = esp_camera_fb_get();
   if (!fb) {
-    
+    ESP_LOGE(TAG, "Camera capture failed");
     return kTfLiteError;
   }
-
+ MicroPrintf("Image Captured\n");
+  // We have initialised camera to grayscale
+  // Just quantize to int8_t
   for (int i = 0; i < image_width * image_height; i++) {
     image_data[i] = ((uint8_t *) fb->buf)[i] ^ 0x80;
   }

@@ -52,7 +52,7 @@ void setup() {
    // hueSetBrightness(HUE_USERNAME, LICHT_ID, 128);          // 50% hell
   
   
-  //vTaskDelay(2000);  
+  vTaskDelay(2000);  
   Serial.println("setup cam");   
   initCamera();
   Serial.println("setup ai");   
@@ -75,7 +75,7 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
   int listenCounter = 0;
   int pirWert = 0;
         Serial.println("run ai");
-        run_AI_Model();
+        run_AI_loop();
   while (1){
 /*
     pirStatus = lesePir();
@@ -121,7 +121,7 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       Serial.println(pir);
       Logbuch(pir);
           Serial.println("run ai");
-          person_score_f =  run_AI_Model();
+          person_score_f =  run_AI_loop();
          if(person_score_f >= 0.5) {
           hueSetLight(HUE_USERNAME, LICHT_ID, true);
          }else{

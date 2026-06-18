@@ -1,8 +1,9 @@
 #include <person_detect.hpp>
+#include <cam.h> 
 
 // Globals, used for compatibility with Arduino-style sketches.
 namespace {
-tflite::ErrorReporter* error_reporter = nullptr;
+
 const tflite::Model* model = nullptr;
 tflite::MicroInterpreter* interpreter = nullptr;
 TfLiteTensor* input = nullptr;
@@ -13,25 +14,23 @@ TfLiteTensor* input = nullptr;
 // signed format. The easiest and quickest way to convert from unsigned to
 // signed 8-bit integers is to subtract 128 from the unsigned value to get a
 // signed value.
-constexpr int scratchBufSize = 39 * 1024;
+constexpr int scratchBufSize = 60 * 1024;
 // An area of memory to use for input, output, and intermediate arrays.
-constexpr int kTensorArenaSize = 81 * 1024 + scratchBufSize;
+// Keeping allocation on bit larger size to accomodate future needs.
+constexpr int kTensorArenaSize = 100 * 1024 + scratchBufSize;
 static uint8_t *tensor_arena;//[kTensorArenaSize]; // Maybe we should move this to external
 
 }  // namespace
 
 void startup_AI_Moddel(){
-    static tflite::MicroErrorReporter micro_error_reporter;
-  error_reporter = &micro_error_reporter;
+
 
   // Map the model into a usable data structure. This doesn't involve any
   // copying or parsing, it's a very lightweight operation.
   model = tflite::GetModel(g_person_detect_model_data);
   if (model->version() != TFLITE_SCHEMA_VERSION) {
-    TF_LITE_REPORT_ERROR(error_reporter,
-                         "Model provided is schema version %d not equal "
-                         "to supported version %d.",
-                         model->version(), TFLITE_SCHEMA_VERSION);
+      MicroPrintf("Model provided is schema version %d not equal to supported "
+                "version %d.", model->version(), TFLITE_SCHEMA_VERSION);
     return;
   }
   
@@ -61,13 +60,13 @@ void startup_AI_Moddel(){
   // Build an interpreter to run the model with.
   // NOLINTNEXTLINE(runtime-global-variables)
   static tflite::MicroInterpreter static_interpreter(
-      model, micro_op_resolver, tensor_arena, kTensorArenaSize, error_reporter);
+      model, micro_op_resolver, tensor_arena, kTensorArenaSize);
   interpreter = &static_interpreter;
 
   // Allocate memory from the tensor_arena for the model's tensors.
   TfLiteStatus allocate_status = interpreter->AllocateTensors();
   if (allocate_status != kTfLiteOk) {
-    TF_LITE_REPORT_ERROR(error_reporter, "AllocateTensors() failed");
+    MicroPrintf("AllocateTensors() failed");
     return;
   }
 
@@ -75,42 +74,27 @@ void startup_AI_Moddel(){
   input = interpreter->input(0);
 }
 
-float run_AI_Model(){
-    Serial.print("get pic for ai model...");
-  vTaskDelay(100);
-
-  if (kTfLiteOk != GetImage(error_reporter, kNumCols, kNumRows, kNumChannels,
-                            input->data.int8)) {
-    TF_LITE_REPORT_ERROR(error_reporter, "Image capture failed.");
-    return 0.0;
+float run_AI_loop(){
+// Get image from provider.
+  if (kTfLiteOk != GetImage(kNumCols, kNumRows, kNumChannels, input->data.int8)) {
+    MicroPrintf("Image capture failed.");
   }
 
-    Serial.print("image taken ... runing ai now...");
-    vTaskDelay(100);
-    // Run the model on this input and make sure it succeeds.
+  // Run the model on this input and make sure it succeeds.
   if (kTfLiteOk != interpreter->Invoke()) {
-    TF_LITE_REPORT_ERROR(error_reporter, "Invoke failed.");
-    return 0.0 ;
+    MicroPrintf("Invoke failed.");
   }
-
 
   TfLiteTensor* output = interpreter->output(0);
 
-  // Process the inference results.
+  // Process the inference results. uint8 oder int8?
   int8_t person_score = output->data.uint8[kPersonIndex];
   int8_t no_person_score = output->data.uint8[kNotAPersonIndex];
-
 
   float person_score_f =
       (person_score - output->params.zero_point) * output->params.scale;
   float no_person_score_f =
       (no_person_score - output->params.zero_point) * output->params.scale;
-
-
-
-    Serial.print("Person score: "); Serial.println(person_score_f);
-    Serial.print("no_Person score: "); Serial.println(no_person_score_f);
-    vTaskDelay(1);
-    return person_score_f;
-
+  return person_score_f;
 }
+

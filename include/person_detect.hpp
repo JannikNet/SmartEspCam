@@ -1,5 +1,5 @@
 #include "person_detect_model_data.h"
-#include "tensorflow/lite/micro/micro_error_reporter.h"
+#include "tensorflow/lite/micro/micro_log.h"
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
 #include "tensorflow/lite/schema/schema_generated.h"
@@ -15,4 +15,4 @@
 #include <cam.h>
 
 void startup_AI_Moddel();
-float run_AI_Model();
+float run_AI_loop();
