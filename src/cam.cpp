@@ -32,16 +32,16 @@ static camera_config_t camera_config = {
     .pin_href = HREF_GPIO_NUM,
     .pin_pclk = PCLK_GPIO_NUM,
 
-    .xclk_freq_hz = 15000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
+    .xclk_freq_hz = 20000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
-    .pixel_format = PIXFORMAT_GRAYSCALE, //YUV422,GRAYSCALE,RGB565,JPEG
-    .frame_size = FRAMESIZE_96X96,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
-    //FRAMESIZE_QVGA,
+    .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
+    .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
+    //FRAMESIZE_QVGA,FRAMESIZE_96X96
     .jpeg_quality = 10, //0-63, for OV series camera sensors, lower number means higher quality
     .fb_count = 2,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
-    .fb_location= CAMERA_FB_IN_PSRAM, 
+    .fb_location= CAMERA_FB_IN_DRAM, 
     
     .grab_mode = CAMERA_GRAB_LATEST,
        
@@ -148,31 +148,10 @@ int initCamera() {    //erste initlailisierung, die methode  deinit die kamera a
   s->set_lenc(s, 0);           // 0 = disable , 1 = enable
   s->set_hmirror(s, 0);        // 0 = disable , 1 = enable
   s->set_vflip(s, 0);          // 0 = disable , 1 = enable
-  s->set_dcw(s, 0);            // 0 = disable , 1 = enable
+  s->set_dcw(s, 1);            // 0 = disable , 1 = enable
   s->set_colorbar(s, 0);       // 0 = disable , 1 = enable
-  // Initialize SD card
-  if(!SD.begin(21)){
-    Serial.println("Card Mount Failed");
-    return -1;
-  }
-  uint8_t cardType = SD.cardType();
 
-  // Determine if the type of SD card is available
-  if(cardType == CARD_NONE){
-    Serial.println("No SD card attached");
-    return -1;
-  }
 
-  Serial.print("SD Card Type: ");
-  if(cardType == CARD_MMC){
-    Serial.println("MMC");
-  } else if(cardType == CARD_SD){
-    Serial.println("SDSC");
-  } else if(cardType == CARD_SDHC){
-    Serial.println("SDHC");
-  } else {
-    Serial.println("UNKNOWN");
-  }
 
   sd_sign = true; // sd initialization check passes
   imageCount = countFiles("/bilder");
@@ -188,12 +167,7 @@ void photo_save(const char * fileName) {
     Serial.println("Failed to get camera frame buffer");
     return;
   }
-  if(fb->format==PIXFORMAT_GRAYSCALE){
-    Serial.println("grayscale image detected converting to jpg");
-    saveGrayscaleAsJpg(fb, fileName);
-    esp_camera_fb_return(fb);
-    return;
-    }
+  
   
   // Save photo to file  
   

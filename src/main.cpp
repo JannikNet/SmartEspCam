@@ -33,6 +33,8 @@ const unsigned long SLEEP_TIMEOUT_MS = 30000; // 30 Sekunden Inaktivität bis De
 void setup() {
   Serial.begin(115200);  
   pinMode(LED_BUILTIN,OUTPUT);    
+  Serial.println("setup ai");   
+  startup_AI_Moddel();
   connectWiFi(&IP);  
   StartDM(&LED_State);                    //startet den DateiManager (LED_State als status anzeige)
   WebsiteBegin(&LED_State);  
@@ -53,20 +55,24 @@ void setup() {
   
   
   vTaskDelay(2000);  
+
+  
   Serial.println("setup cam");   
   initCamera();
-  Serial.println("setup ai");   
-  startup_AI_Moddel();
- 
+
   Logbuch("Setup abgeschlossen");   
   Logbuch(String(LED_State));  
 
   lastActivityTime = millis();
   app_main(); //startet die Threads
+  vTaskDelete(NULL);
   }
 
 
-void loop() {}
+void loop() {
+  Serial.println("loop ti loopy"); 
+  vTaskDelay(2000);  
+}
 
 
 void Task1( void * parameter){            //aktuell nur für das blinken der led zuständig.
@@ -74,8 +80,6 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
   int lastState = LED_State;
   int listenCounter = 0;
   int pirWert = 0;
-        Serial.println("run ai");
-        run_AI_loop();
   while (1){
 /*
     pirStatus = lesePir();
@@ -120,8 +124,10 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
       sprintf(pir, "Pir: %d",pirWert);
       Serial.println(pir);
       Logbuch(pir);
-          Serial.println("run ai");
-          person_score_f =  run_AI_loop();
+          //Serial.println("run ai");
+          //person_score_f =  run_AI_loop();
+          Serial.println("take photo");
+          takePhotoToSD();
          if(person_score_f >= 0.5) {
           hueSetLight(HUE_USERNAME, LICHT_ID, true);
          }else{
@@ -132,8 +138,7 @@ void Task1( void * parameter){            //aktuell nur für das blinken der led
         lastActivityTime = millis(); // Reset Sleep-Timer bei detektierter Bewegung
 
         if(pictureMotionFlag==0){          
-          //Serial.println("take photo");
-          //takePhotoToSD();
+          
 
           pictureMotionFlag=1;
         }        

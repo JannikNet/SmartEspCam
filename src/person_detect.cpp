@@ -1,9 +1,11 @@
 #include <person_detect.hpp>
 #include <cam.h> 
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
+#include <esp_log.h>
 
-// Globals, used for compatibility with Arduino-style sketches.
+
 namespace {
-
 const tflite::Model* model = nullptr;
 tflite::MicroInterpreter* interpreter = nullptr;
 TfLiteTensor* input = nullptr;
@@ -14,33 +16,36 @@ TfLiteTensor* input = nullptr;
 // signed format. The easiest and quickest way to convert from unsigned to
 // signed 8-bit integers is to subtract 128 from the unsigned value to get a
 // signed value.
+
+
 constexpr int scratchBufSize = 60 * 1024;
+
 // An area of memory to use for input, output, and intermediate arrays.
 // Keeping allocation on bit larger size to accomodate future needs.
 constexpr int kTensorArenaSize = 100 * 1024 + scratchBufSize;
 static uint8_t *tensor_arena;//[kTensorArenaSize]; // Maybe we should move this to external
-
-}  // namespace
+}  // namespace// namespace
 
 void startup_AI_Moddel(){
 
 
   // Map the model into a usable data structure. This doesn't involve any
   // copying or parsing, it's a very lightweight operation.
-  model = tflite::GetModel(g_person_detect_model_data);
+   model = tflite::GetModel(g_person_detect_model_data);
   if (model->version() != TFLITE_SCHEMA_VERSION) {
-      MicroPrintf("Model provided is schema version %d not equal to supported "
+    MicroPrintf("Model provided is schema version %d not equal to supported "
                 "version %d.", model->version(), TFLITE_SCHEMA_VERSION);
     return;
   }
-  
+
   if (tensor_arena == NULL) {
-    tensor_arena = (uint8_t *) heap_caps_malloc(kTensorArenaSize, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    tensor_arena = (uint8_t *) heap_caps_malloc(kTensorArenaSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   }
   if (tensor_arena == NULL) {
     printf("Couldn't allocate memory of %d bytes\n", kTensorArenaSize);
     return;
   }
+
   
   // Pull in only the operation implementations we need.
   // This relies on a complete list of all the ops needed by this graph.

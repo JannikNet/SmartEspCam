@@ -6,17 +6,41 @@ static int SD_state=0;
 static int *LED;
 
 void StartDM(int *LED_State){  
+
    LED=LED_State;             //lokale kopie des LED status um  bei sd karten fehlern dies über die led anzuzeigen.
-   if (SD.begin(21)) {
-    Serial.println("SD Card initialized.");
+   SPI.begin(7, 8, 9, 21); // SCK, MISO, MOSI, SS
+if (!SD.begin(21, SPI, 40000000)) {
+    Serial.println("Fehler: SD-Karte konnte nicht gemountet werden!");
+    while(1) { delay(1000); } // Endlosschleife bei Fehler
+} else {
+    *LED_State=1;
     SD_state=1;
-    Logbuch("SD Card und Logbuch initialized.");
-  } else {
-    *LED_State=3; //mode 3 ist error mode (keine SD karte gefunden)
-    SD_state=2;
     Serial.println("Critical error coudnt acces sdCard at Setup");
   };
+  if (!SD.exists("/bilder")) {
+    Serial.println("Ordner /bilder existiert nicht, wird erstellt...");
+    SD.mkdir("/bilder");
+ }
+  uint8_t cardType = SD.cardType();
+
+  // Determine if the type of SD card is available
+  if(cardType == CARD_NONE){
+    Serial.println("No SD card attached");
+   }
+
+  Serial.print("SD Card Type: ");
+  if(cardType == CARD_MMC){
+    Serial.println("MMC");
+  } else if(cardType == CARD_SD){
+    Serial.println("SDSC");
+  } else if(cardType == CARD_SDHC){
+    Serial.println("SDHC");
+  } else {
+    Serial.println("UNKNOWN");
+  }
 }
+
+
 int countFiles(const char * startpunkt){
    Serial.println("starte count der datein.");
    int counterFiles=0;
