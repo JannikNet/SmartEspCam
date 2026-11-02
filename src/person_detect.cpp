@@ -23,8 +23,8 @@ constexpr int scratchBufSize = 60 * 1024;
 // An area of memory to use for input, output, and intermediate arrays.
 // Keeping allocation on bit larger size to accomodate future needs.
 constexpr int kTensorArenaSize = 100 * 1024 + scratchBufSize;
-static uint8_t *tensor_arena;//[kTensorArenaSize]; // Maybe we should move this to external
-}  // namespace// namespace
+static uint8_t *tensor_arena;
+} 
 
 void startup_AI_Moddel(){
 

@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 ## ⚠️ Arbeitsweise für dieses Projekt (wichtig)
 
 Dies ist eine **Projektarbeit für die FH** — der Autor muss den Code **selbst
@@ -14,6 +16,17 @@ verstehen und selbst schreiben**.
 Nur wenn der Nutzer **ausdrücklich** um eine konkrete Code-Änderung bittet, darf
 direkt editiert werden.
 
+**Ausnahmen, bei denen du direkt Code schreiben darfst:**
+- **Debug-/Test-Code** (z.B. Logging, Mess-Hilfen) darfst du schreiben, um
+  Probleme einzugrenzen.
+- **Teilweise Feature-Code**, um dem Nutzer *zu zeigen, wo was hinkommt* (Struktur,
+  Platzierung, Aufrufstellen). Den so geschriebenen Feature-Code musst du
+  anschließend **gut erklären** — die Erklärung gehört **in den Chat, nicht in
+  Code-Kommentare**.
+
+Auch in diesen Fällen gilt: keine kompletten Features stillschweigend ausbauen;
+der Nutzer soll den Kern weiterhin selbst verstehen und schreiben.
+
 ## Über dieses Projekt
 
 **SmartEspCam** ist eine **Projektarbeit im Rahmen des Studiums**
@@ -27,21 +40,31 @@ Weboberfläche erlaubt das Auslösen von Aufnahmen und einfache Konfiguration.
 
 > Hinweis: Dies ist studentische Projektarbeit / Prototyp-Code — kein
 > Produktionscode. Kommentare, Logs und Variablennamen sind teils auf Deutsch.
+> Es gibt keine Test-Suite und keinen Linter — `test/` und `lib/` enthalten nur
+> PlatformIO-Platzhalter-READMEs.
 
 ## Hardware
 
 - **Board:** Seeed XIAO ESP32S3 Sense (ESP32-S3, 8 MB PSRAM)
-- **Kamera:** OV2640 (Sensor des XIAO Sense), Betrieb in Graustufen
+- **Kamera:** OV2640 (Sensor des XIAO Sense), Betrieb in Graustufen (aktuell
+  `FRAMESIZE_96X96` — passend zur Eingabegröße des KI-Modells)
 - **Bewegungsmelder:** HC-SR501 PIR an GPIO3 (D2)
 - **microSD-Karte:** SPI-Bus — CS=GPIO21, SCK=GPIO7, MISO=GPIO8, MOSI=GPIO9
-- **Stromversorgung:** 5V/2A Lade-/Entlade-Modul (Typ-C) mit 4,2-V-Li-Akku (siehe `bms/`)
+- **Stromversorgung:** 5V/2A Lade-/Entlade-Modul (Typ-C) mit 4,2-V-Li-Akku (siehe `bms/` im OneDrive-Material)
 
 ## Build & Toolchain
 
-- **Build-System:** PlatformIO mit kombiniertem Framework `arduino, espidf`
-- **Environment:** `seeed_xiao_esp32s3` (siehe [platformio.ini](platformio.ini))
+- **Build-System:** PlatformIO mit **kombiniertem Framework `arduino, espidf`**
+  — also Arduino *und* ESP-IDF gleichzeitig. Es dürfen sowohl Arduino-APIs
+  (`Serial`, `pinMode`, `millis`, `delay`, …) als auch ESP-IDF-APIs
+  (`gpio_config`, `esp_sleep_*`, FreeRTOS-Tasks, ESP-LOG, …) genutzt werden.
+  Bei Vorschlägen ruhig die jeweils passendere Ebene wählen.
+- **Environment:** `seeed_xiao_esp32s3` (siehe [platformio.ini](platformio.ini)), `board_build.f_cpu = 240000000L`, custom `partitions.csv`
 - **KI-Stack:** TensorFlow Lite Micro (`esp-tflite-micro`), Personenerkennung
-- **Wichtige Lib:** ArduinoJson (für Hue-API)
+- **Wichtige Lib:** ArduinoJson (für Hue-API); einige Arduino-Libs (`WiFi`,
+  `SD`, `SPI`, `HTTPClient`, `WebServer`, …) sind in `platformio.ini` bewusst
+  per `lib_ignore` ausgeschlossen, weil sie über ESP-IDF-Komponenten bzw. den
+  Core selbst kommen — Doppel-Definitionen würden sonst den Build brechen.
 
 Übliche Befehle:
 - Build: `pio run`
@@ -50,23 +73,34 @@ Weboberfläche erlaubt das Auslösen von Aufnahmen und einfache Konfiguration.
 - Flash komplett löschen (bei Bootloop nötig): `pio run --target erase`
 - Konfig-Menü: `pio run -t menuconfig`
 
+Es gibt keine automatisierten Tests oder Linter-Skripte in diesem Projekt —
+Verifikation läuft über Build + manuelles Flashen/Monitoring auf echter Hardware.
+
 ## Code-Struktur (`src/` + `include/`)
 
 | Datei | Inhalt |
 |-------|--------|
 | `main.cpp` | Setup + zwei FreeRTOS-Tasks: Task1 (PIR/KI/Foto/Hue/Deep-Sleep-Logik), Task2 (Webserver-Listener) |
-| `cam.cpp` | Kamerainitialisierung (OV2640, Graustufen), Foto aufnehmen, Speichern auf SD |
+| `cam.cpp` | Kamerainitialisierung (OV2640, Graustufen), Foto aufnehmen, Speichern auf SD (JPEG-Encoding via `frame2jpg_cb`, falls Rohformat) |
 | `person_detect.cpp` | TFLite-Micro-Inferenz für Personenerkennung; Tensor-Arena im PSRAM |
 | `model_settings.cpp` | Modell-Metadaten (Labels: "notperson"/"person") |
-| `person_detect_model_data.cpp` | Eingebettete Modell-Binärdaten |
+| `person_detect_model_data.cpp` | Eingebettete Modell-Binärdaten (~1,9 MB) |
 | `Hue.cpp` | Philips-Hue-Bridge-Ansteuerung über HTTP/JSON (Lampe an/aus, Helligkeit) |
-| `pir.cpp` | PIR-Sensor (ESP-IDF GPIO HAL) + Deep-Sleep-Wakeup (ext0) |
+| `pir.cpp` | PIR-Sensor-Auslesen + Deep-Sleep-Wakeup-Konfiguration (ext0) |
 | `DateiManager.cpp` | SD-Karte mounten, `/bilder`-Ordner, persistentes Logbuch, Dateizähler |
-| `website.cpp` | WebServer (Port 80): Root, `/capture`, `/camdebug` |
+| `website.cpp` | WebServer (Port 80): `/` (Homepage von SD), `/capture` (aktuelles Frame als JPEG), `/camdebug` (Live-Debug-Ansicht ohne SD-Abhängigkeit) |
 | `connectWiFi.cpp` | WLAN-Verbindung (Zugangsdaten in `include/config.h`) |
 | `camera_pins.h` | Pin-Mapping der Kamera |
 
 > `include/config.h` enthält WLAN-Zugangsdaten und sollte nicht eingecheckt werden.
+
+### Ablauf zur Laufzeit
+
+`main.cpp::setup()` initialisiert Kamera, WLAN, SD/Logbuch, Webserver und PIR,
+schaltet testweise die Hue-Lampe und startet dann per `app_main()` zwei
+FreeRTOS-Tasks (Pinning auf unterschiedliche Cores): Task1 pollt PIR/KI, macht
+Fotos, steuert Hue und geht nach `SLEEP_TIMEOUT_MS` Inaktivität in Deep Sleep;
+Task2 bedient ausschließlich `server.handleClient()` für die Weboberfläche.
 
 ## Quellen, Datenblätter und Material (OneDrive)
 

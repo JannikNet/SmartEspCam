@@ -5,7 +5,6 @@
 #include "esp_log.h"
 
 
-unsigned long lastCaptureTime = 0; // Last shooting time
 int imageCount = 1;                // File Counter
 bool camera_sign = false;          // Check camera status
 bool sd_sign = false;              // Check sd status
@@ -32,54 +31,20 @@ static camera_config_t camera_config = {
     .pin_href = HREF_GPIO_NUM,
     .pin_pclk = PCLK_GPIO_NUM,
 
-    .xclk_freq_hz = 20000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
+    .xclk_freq_hz = 6000000, //laut datasheet:15 fps =36mhz ,7.5fps = 18Mhz, 2.5fps = 6Mhz, 1.25fps = 3Mhz
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
-    .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
-    .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
+    .pixel_format = PIXFORMAT_GRAYSCALE, //YUV422,GRAYSCALE,RGB565,JPEG
+    .frame_size = FRAMESIZE_96X96,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
     //FRAMESIZE_QVGA,FRAMESIZE_96X96
-    .jpeg_quality = 10, //0-63, for OV series camera sensors, lower number means higher quality
+    .jpeg_quality = 1, //0-63, for OV series camera sensors, lower number means higher quality
     .fb_count = 2,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
     .fb_location= CAMERA_FB_IN_DRAM, 
     
     .grab_mode = CAMERA_GRAB_LATEST,
        
 };
-
-/*static camera_config_t camera_config_powersaveMode = {        
-    .pin_pwdn = PWDN_GPIO_NUM,                    
-    .pin_reset = RESET_GPIO_NUM,
-    .pin_xclk = XCLK_GPIO_NUM,
-    .pin_sccb_sda = SIOD_GPIO_NUM,
-    .pin_sccb_scl = SIOC_GPIO_NUM,
-
-    .pin_d7 = Y9_GPIO_NUM,
-    .pin_d6 = Y8_GPIO_NUM,
-    .pin_d5 = Y7_GPIO_NUM,
-    .pin_d4 = Y6_GPIO_NUM,
-    .pin_d3 = Y5_GPIO_NUM,
-    .pin_d2 = Y4_GPIO_NUM,
-    .pin_d1 = Y3_GPIO_NUM,
-    .pin_d0 = Y2_GPIO_NUM,
-    .pin_vsync = VSYNC_GPIO_NUM,
-    .pin_href = HREF_GPIO_NUM,
-    .pin_pclk = PCLK_GPIO_NUM,
-
-    .xclk_freq_hz = 1,
-    .ledc_timer = LEDC_TIMER_0,
-    .ledc_channel = LEDC_CHANNEL_0,
-
-    .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
-    .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
-    //FRAMESIZE_QVGA,
-    .jpeg_quality = 5, //0-63, for OV series camera sensors, lower number means higher quality
-    .fb_count = 1,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
-    .fb_location= CAMERA_FB_IN_PSRAM, 
-    
-    .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
-       
-};*/
 
 
 
@@ -135,13 +100,13 @@ int initCamera() {    //erste initlailisierung, die methode  deinit die kamera a
   s->set_whitebal(s, 1);       // 0 = disable , 1 = enable
   s->set_awb_gain(s, 1);       // 0 = disable , 1 = enable
   s->set_wb_mode(s, 0);        // 0 to 4 - if awb_gain enabled (0 - Auto, 1 - Sunny, 2 - Cloudy, 3 - Office, 4 - Home)
-  s->set_exposure_ctrl(s, 1);  // 0 = disable , 1 = enable
+  s->set_exposure_ctrl(s, 0);  // 0 = disable , 1 = enable
   s->set_aec2(s, 0);           // 0 = disable , 1 = enable
   s->set_ae_level(s, 0);       // -2 to 2
   s->set_aec_value(s, 1200);    // 0 to 1200
   s->set_gain_ctrl(s, 1);      // 0 = disable , 1 = enable
   s->set_agc_gain(s, 20);       // 0 to 30
-  s->set_gainceiling(s, (gainceiling_t)4);  // 0 to 6
+  s->set_gainceiling(s, (gainceiling_t)3);  // 0 to 6
   s->set_bpc(s, 0);            // 0 = disable , 1 = enable
   s->set_wpc(s, 1);            // 0 = disable , 1 = enable
   s->set_raw_gma(s, 1);        // 0 = disable , 1 = enable
@@ -150,13 +115,31 @@ int initCamera() {    //erste initlailisierung, die methode  deinit die kamera a
   s->set_vflip(s, 0);          // 0 = disable , 1 = enable
   s->set_dcw(s, 1);            // 0 = disable , 1 = enable
   s->set_colorbar(s, 0);       // 0 = disable , 1 = enable
+  //s->set_framesize(s, FRAMESIZE_96X96);  // auflösung für ai. hack um 96x96 jpegs zu bekommen.
 
 
-
+  CamPowerON();
   sd_sign = true; // sd initialization check passes
   imageCount = countFiles("/bilder");
+
   return 0 ;
-  //CamPowerSave();
+  
+}
+
+// jpg encode struct für methode.
+struct JpgSdCtx {
+  File   file;
+  size_t bytesWritten;
+  bool   ok;
+};
+
+static size_t jpg_to_sd_cb(void *arg, size_t index, const void *data, size_t len) {
+  JpgSdCtx *ctx = (JpgSdCtx *)arg;  
+
+  size_t w = ctx->file.write((const uint8_t *)data, len);
+
+  ctx->bytesWritten += w;
+  return w;
 }
 
 // Save pictures to SD card
@@ -167,11 +150,20 @@ void photo_save(const char * fileName) {
     Serial.println("Failed to get camera frame buffer");
     return;
   }
-  
+
+  if(fb->format==PIXFORMAT_JPEG){
+      writeFile(SD, fileName, fb->buf, fb->len);
+  } else {
+     JpgSdCtx ctx = { SD.open(fileName, FILE_WRITE), 0, true };
+     if (!frame2jpg_cb(fb, 95, jpg_to_sd_cb, &ctx) || !ctx.ok) {
+       Serial.println("photo_save: frame2jpg fehlgeschlagen");
+     }
+     ctx.file.close();
+  }
   
   // Save photo to file  
   
-  writeFile(SD, fileName, fb->buf, fb->len);
+ 
   
   // Release image buffer
   esp_camera_fb_return(fb);
@@ -206,15 +198,30 @@ void writeFile(fs::FS &fs, const char * path, uint8_t * data, size_t len){
     file.close();
 }
 
-void readFile(){
-    //File file = SD.open(path, FILE_WRITE);
-
-}
-
 
 String takePhotoforWebsite(){
     takePhotoToSD();
     return filename;
+}
+
+void takePhotoToSD(float person_score_f) {        //takes photos and saves them to the sd card via photo_save
+  // Camera & SD available, start taking pictures
+  //CamFullPower(); 
+  if(camera_sign && sd_sign){      
+
+    sprintf(filename, "/bilder/i%ds%03ld.jpg", imageCount,lroundf(person_score_f * 100));
+    photo_save(filename);
+    Serial.printf("Saved picture：%s\n", filename);      
+    imageCount++;   
+    
+    //CamPowerSave();
+    } else{        
+
+      Serial.println("camera not active!! - - - trying to initialize");
+      //initCamera();
+    } 
+  
+
 }
 
 void takePhotoToSD() {        //takes photos and saves them to the sd card via photo_save
@@ -257,43 +264,26 @@ void savePhotoToSD(camera_fb_t *fb) {        //receives framebuffer and saves th
 
 }
 
-/*void CamPowerSave(){ 
-  
-  
-  esp_err_t err = esp_camera_deinit();
-  if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
+void CamPowerSave(){  
+  s = esp_camera_sensor_get();
+  s->set_reg(s, 0x109, 0x10, 0x10);;   // COM2 Bit[4] = 1 -> Standby
+  if (esp_camera_deinit() != ESP_OK) {
+    Serial.printf("Camera deinit failed");
     return;
-  }
-
-  
-
-  //esp_err_t err2 = esp_camera_init(&camera_config_powersaveMode);
-  if (err2 != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err2);
-    return;
-  }
+  }    
 }
 
-void CamFullPower(){
+void CamPowerON(){  
+  s = esp_camera_sensor_get();
+  s->set_reg(s, 0x109, 0x10, 0x00);     // COM2 Bit[4] = 1 -> Normal modus 
+}
 
-  esp_err_t err = esp_camera_deinit();
-  if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
-    return;
-  }
-
- 
-
-
-
-
-    esp_err_t err2 = esp_camera_init(&camera_config);
-  if (err2 != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err2);
-    return;
-  }
+/*void reduceSensorClock(){ //test ob es reicht die frequenz zu reduzieren.
+s = esp_camera_sensor_get();
+s->set_xclk(s,LEDC_TIMER_0,1);
 }*/
+
+
 
 // Get an image from the camera module
 TfLiteStatus GetImage(int image_width, int image_height, int channels, int8_t* image_data) {
@@ -303,8 +293,6 @@ TfLiteStatus GetImage(int image_width, int image_height, int channels, int8_t* i
     return kTfLiteError;
   }
  MicroPrintf("Image Captured\n");
-  // We have initialised camera to grayscale
-  // Just quantize to int8_t
   for (int i = 0; i < image_width * image_height; i++) {
     image_data[i] = ((uint8_t *) fb->buf)[i] ^ 0x80;
   }

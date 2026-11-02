@@ -1,10 +1,7 @@
 #include "hue.h"
 
 
-static String hueSendRequest(const String& method,
-                              const String& path,
-                              const String& body = "")
-{
+static String hueSendRequest(const String& method,const String& path,const String& body = ""){
     HTTPClient http;
     String url = String("http://") + HUE_BRIDGE_IP + path;
 
@@ -38,8 +35,7 @@ static String hueSendRequest(const String& method,
 
 // Registrierung: Bridge-Knopf drücken, dann aufrufen
 
-String hueRegister()
-{
+String hueRegister(){
     Serial.println("[Hue] Versuche Registrierung...");
     Serial.println("[Hue] Bitte Knopf an der Bridge drücken!");
 
@@ -128,8 +124,7 @@ bool hueSetLight(const String& username, int lightId, bool on)
 
 
 //  Helligkeit & Farbe setzen
-bool hueSetBrightness(const String& username, int lightId,
-                      uint8_t brightness, int hueColor)
+bool hueSetBrightness(const String& username, int lightId,uint8_t brightness, int hueColor)
 {
     String path = "/api/" + username +
                   "/lights/" + String(lightId) + "/state";

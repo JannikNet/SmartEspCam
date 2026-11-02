@@ -13,11 +13,23 @@ const long timeoutTime = 2000;
 String header;
 String imagePath;
 
-void WebsiteBegin(int * LED_State){    //server.begin starts the website
+// zeigen auf die Statusvariablen in der main
+static int *ledStatePtr = nullptr;
+static volatile float *personScorePtr = nullptr;
+static volatile bool *pirPtr = nullptr;
+static volatile bool *lichtPtr = nullptr;
 
-  server.on("/", handleRoot);  
-  server.on("/capture",  handleCapture);
-server.on("/camdebug", handleCamDebug);
+void WebsiteBegin(int * LED_State, volatile float *personScore, volatile bool *pir, volatile bool *licht){    //server.begin starts the website
+  ledStatePtr = LED_State;
+  personScorePtr = personScore;
+  pirPtr = pir;
+  lichtPtr = licht;
+
+  server.on("/", handleRoot);
+  server.on("/status", handleStatus);
+  // nur für Kamera-Debug genutzt, deaktiviert (Kamerazugriff aus zwei Tasks)
+  //server.on("/capture",  handleCapture);
+  //server.on("/camdebug", handleCamDebug);
 
   //hier sind 3 set methoden als beispiel get methoden sind komplexer und werden nur gemacht falls notwending
   //eine mögliche lösung wäre es das file der website änderbar zu haben und dann bestimmte knöpe rot oder grün
@@ -60,14 +72,52 @@ void handleLogbuch(){   //zeigt das logbuch auf der website an.
 void handleRoot() {     //sende die homepage standart als datei von der sd karte gelesen.
   File website = LeseDatei("/website/home.htm");
 
-    if (server.streamFile(website,"text/html") != website.size()) {
-
-    server.send(200, "text/plain", "hello from esp32!");
-    Serial.println("Website.cpp | error when sending rootWebsite from file");
-    website.close();  
+  if (!website) {     // keine SD / keine Datei -> Statusseite als Ersatz
+    Serial.println("Website.cpp | home.htm nicht gefunden, zeige Statusseite");
+    handleStatus();
+    return;
   }
-  
-  
+  server.streamFile(website,"text/html");
+  website.close();
+}
+
+void handleStatus(){    //zeigt den aktuellen Zustand von KI, PIR und Licht an.
+  if (ledStatePtr == nullptr || personScorePtr == nullptr || pirPtr == nullptr || lichtPtr == nullptr) {
+    server.send(500, "text/plain", "Status nicht verfuegbar");
+    return;
+  }
+  float score = *personScorePtr;
+  bool pir = *pirPtr;
+  bool licht = *lichtPtr;
+  int ledState = *ledStatePtr;
+
+  bool person = score >= 0.5;
+  String ledText;
+  if (ledState == 0) ledText = "aus";
+  else if (ledState == 1) ledText = "an";
+  else if (ledState == 2) ledText = "automatisch";
+  else ledText = "Fehler";
+
+  String html =
+    "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<meta http-equiv='refresh' content='2'>"
+    "<title>SmartEspCam Status</title>"
+    "<style>body{font-family:sans-serif;max-width:420px;margin:20px auto;padding:0 16px}"
+    "table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}"
+    ".ja{color:#fff;background:#2e7d32;padding:2px 8px;border-radius:4px}"
+    ".nein{color:#fff;background:#757575;padding:2px 8px;border-radius:4px}</style>"
+    "</head><body><h2>SmartEspCam Status</h2><table>";
+
+  html += "<tr><td>Person erkannt</td><td><span class='" + String(person ? "ja'>JA" : "nein'>NEIN") + "</span></td></tr>";
+  html += "<tr><td>Person-Score</td><td>" + String(score * 100, 0) + " %</td></tr>";
+  html += "<tr><td>PIR-Bewegung</td><td><span class='" + String(pir ? "ja'>JA" : "nein'>NEIN") + "</span></td></tr>";
+  html += "<tr><td>Licht</td><td><span class='" + String(licht ? "ja'>AN" : "nein'>AUS") + "</span></td></tr>";
+  html += "<tr><td>LED-Modus</td><td>" + ledText + "</td></tr>";
+  html += "<tr><td>Laufzeit</td><td>" + String(millis() / 1000) + " s</td></tr>";
+  html += "</table><p style='color:#888;font-size:small'>Aktualisiert sich alle 2 s.</p></body></html>";
+
+  server.send(200, "text/html", html);
 }
 
 void handleNotFound() {

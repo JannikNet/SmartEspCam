@@ -2,7 +2,8 @@
 #define PIR_H
 
 void initPir();
-int lesePir();
+bool lesePir();
+void debugPir(); // Debug: loggt nur PIR-Pegelwechsel + Haltedauer
 void configPirWakeup(); // Neue Funktion für den Deep Sleep Wakeup
 
 #endif

@@ -11,11 +11,11 @@ void StartDM(int *LED_State){
    SPI.begin(7, 8, 9, 21); // SCK, MISO, MOSI, SS
 if (!SD.begin(21, SPI, 40000000)) {
     Serial.println("Fehler: SD-Karte konnte nicht gemountet werden!");
-    while(1) { delay(1000); } // Endlosschleife bei Fehler
+    *LED_State = 3;
 } else {
     *LED_State=1;
     SD_state=1;
-    Serial.println("Critical error coudnt acces sdCard at Setup");
+    Serial.println("SD card started");
   };
   if (!SD.exists("/bilder")) {
     Serial.println("Ordner /bilder existiert nicht, wird erstellt...");
@@ -160,3 +160,4 @@ void Logbuch(int zeile){//schreibt die übergeben nummer an der nächste stelle 
    logbuch.flush();
    logbuch.close();
 }
+

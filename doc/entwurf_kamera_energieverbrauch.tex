@@ -1,0 +1,77 @@
+% ENTWURF -- Abschnitt für 6_kap5.tex (Testen und Auswerten)
+% Vor der Übernahme: in eigenen Worten anpassen, Messwerte prüfen, TODOs auflösen.
+%
+% Benötigte Einträge für Hauptdatei.bib:
+%
+% @electronic{ov2640_datasheet,
+%   author       = {{OmniVision Technologies}},
+%   title        = {OV2640 Color CMOS UXGA (2.0 MegaPixel) CameraChip -- Datasheet},
+%   note         = {Version 1.6},
+%   year         = {2006},
+% }
+%
+% @electronic{esp32camera,
+%   author       = {{Espressif Systems}},
+%   title        = {esp32-camera -- Kameratreiber für ESP32-Mikrocontroller},
+%   url          = {https://github.com/espressif/esp32-camera},
+%   note         = {Version 2.0.15},
+% }
+
+\subsection{Energieverbrauch und Energiesparmodus der Kamera}\label{sec:energie_kamera}
+
+Damit das System über einen Akku betrieben werden kann, muss der Stromverbrauch in den Phasen ohne Anwesenheit deutlich sinken. Vorgesehen ist dafür der Deep-Sleep-Modus des ESP32-S3 (vgl. Abschnitt~\ref{Evw}), aus dem der PIR-Sensor das System bei Bewegung wieder aufweckt. In diesem Abschnitt wird untersucht, welcher Strom in den einzelnen Betriebszuständen tatsächlich fließt und welchen Anteil die Kamera daran hat.
+
+\subsubsection{Messaufbau}
+
+Zur Messung wurde ein Multimeter in Reihe in die Masseleitung der 5-V-Versorgung geschaltet. Gemessen wurde somit der Strom des gesamten Aufbaus aus ESP32-S3, Kamera- und SD-Karten-Platine sowie PIR-Sensor. % TODO: prüfen, ob der PIR in der Messung mit drin war
+Die Werte sind Ablesewerte; kurzzeitige Stromspitzen, etwa beim Senden über WLAN, werden von einem Multimeter nicht erfasst.
+
+\subsubsection{Messergebnisse}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{|l|r|}
+    \hline
+    \textbf{Betriebszustand} & \textbf{Strom} \\
+    \hline
+    Betrieb mit laufender Inferenz & $>$200\,mA \\
+    Betrieb (WLAN aktiv, ohne Inferenz) & ca.\ 180\,mA \\
+    Deep Sleep nach Initialisierung der Kamera & ca.\ 70\,mA \\
+    Deep Sleep mit Kamera-Standby und Deinitialisierung & ca.\ 75\,mA \\
+    Deep Sleep vor Initialisierung der Kamera & ca.\ 5\,mA \\
+    \hline
+  \end{tabular}
+  \caption{Gemessene Stromaufnahme des Gesamtsystems}
+  \label{tab:strommessung}
+\end{table}
+% TODO: Der Wert "Energiesparmodus 90--110 mA" aus den Notizen zuordnen oder streichen.
+
+Tabelle~\ref{tab:strommessung} zeigt, dass der Deep Sleep den Verbrauch zwar senkt, aber bei Weitem nicht in den erwarteten Bereich von unter 1\,mA. Entscheidend ist der Vergleich der beiden Deep-Sleep-Messungen: Wird der ESP32-S3 in den Deep Sleep versetzt, bevor die Kamera initialisiert wurde, fließen nur etwa 5\,mA. Nach einer Initialisierung der Kamera sind es dagegen rund 70\,mA. Dass der ESP32-S3 selbst korrekt im Deep Sleep war, wurde über \texttt{esp\_reset\_reason()} nach dem Aufwachen bestätigt. Die Differenz von etwa 65\,mA ist damit der Kamera zuzuordnen. Dazu passt die Beobachtung, dass das Kameramodul auch im Deep Sleep spürbar warm bleibt.
+
+Der Wert liegt in der Größenordnung des Betriebsstroms, den das Datenblatt für den OV2640 angibt: typisch 30\,mA für den analogen Teil, 25\,mA für den digitalen Teil im YUV-Betrieb und 6\,mA für die Ein- und Ausgänge \cite{ov2640_datasheet}. Die Messung legt also nahe, dass der Sensor im Deep Sleep des Mikrocontrollers nicht abgeschaltet wird, sondern weitgehend im Betriebszustand verbleibt.
+
+\subsubsection{Untersuchte Möglichkeiten zur Abschaltung der Kamera}
+
+Die Kamera wird über die 3,3-V-Versorgung des Boards gespeist. Diese bleibt auch im Deep Sleep des ESP32-S3 eingeschaltet, sodass der Sensor seine Registerinhalte und damit seinen Betriebszustand behält. Das Aufwachen aus dem Deep Sleep entspricht zwar einem Neustart des Mikrocontrollers, setzt die Kamera aber nicht zurück. Untersucht wurden drei Wege, den Sensor gezielt abzuschalten.
+
+\paragraph{Deinitialisierung des Treibers.}
+Der Kameratreiber \cite{esp32camera} bietet mit \texttt{esp\_camera\_deinit()} eine Funktion zum Beenden des Kamerabetriebs. Diese gibt jedoch nur die Ressourcen auf Seiten des Mikrocontrollers frei, also Bildpuffer, DMA-Kanal, Taktsignal und den Steuerbus. Auf den Zustand des Sensors selbst hat sie keinen Einfluss.
+
+\paragraph{Hardware-Power-down über den PWDN-Pin.}
+Der OV2640 besitzt einen Eingang PWDN, über den er in einen Power-down-Modus versetzt werden kann. Laut Datenblatt sinkt die Stromaufnahme dabei auf typisch 600\,\textmu A \cite{ov2640_datasheet}. Auf dem XIAO ESP32S3 Sense ist dieser Pin jedoch nicht mit einem GPIO des Mikrocontrollers verbunden; in der Pin-Konfiguration ist für PWDN entsprechend kein Anschluss vorgesehen. Dieser Weg steht damit ohne Änderung der Hardware nicht zur Verfügung.
+
+\paragraph{Software-Standby über den Steuerbus.}
+Als Alternative beschreibt das Datenblatt einen Standby-Modus, der über den Steuerbus des Sensors (SCCB, ein zu I\textsuperscript{2}C kompatibles Protokoll) aktiviert wird. Dazu wird Bit~4 des Registers COM2 (Adresse \texttt{0x09} in der Sensor-Registerbank) gesetzt. Laut Datenblatt bleibt der interne Takt dabei aktiv, die Stromaufnahme sinkt auf unter 1\,mA, und alle Registerinhalte bleiben erhalten \cite{ov2640_datasheet}.
+
+Die Umsetzung erfolgte über die Treiberfunktion \texttt{set\_reg()}, die den aktuellen Registerwert liest, nur Bit~4 verändert und das Ergebnis zurückschreibt. Anhand des Treiberquellcodes und der Logausgabe ließ sich bestätigen, dass das richtige Register angesprochen und der richtige Wert berechnet wurde. Der Schreibzugriff selbst brach jedoch mit einer Zeitüberschreitung ab (\texttt{SCCB\_Write Failed \ldots ret:263}, entspricht \texttt{ESP\_ERR\_TIMEOUT}). Nach dem Aufwachen aus dem Deep Sleep war der Sensor über den Steuerbus nicht mehr erreichbar, und die Initialisierung der Kamera schlug fehl (\texttt{Camera probe failed}, \texttt{ESP\_ERR\_NOT\_FOUND}). Die Stromaufnahme im Deep Sleep sank mit etwa 75\,mA nicht.
+
+Die lange Dauer des fehlgeschlagenen Suchvorgangs von rund zehn Sekunden deutet darauf hin, dass nicht nur der Sensor schweigt, sondern der Steuerbus insgesamt blockiert ist. Eine mögliche Erklärung ist, dass der Sensor während der laufenden Übertragung in den Standby wechselt und die Datenleitung dabei in einem undefinierten Zustand hält. Diese Vermutung wurde im Rahmen der Arbeit nicht weiter überprüft.
+% TODO: prüfen/ergänzen, ob die Kamera nach vollständiger Trennung von der Versorgung wieder funktioniert hat
+
+\subsubsection{Bewertung}
+
+Mit den vorhandenen Mitteln ließ sich die Kamera nicht in einen stromsparenden Zustand versetzen. Selbst ein funktionierender Software-Standby hätte das Problem nur teilweise gelöst: Mit unter 1\,mA wäre die Kamera immer noch der größte Einzelverbraucher im Deep Sleep geblieben.
+
+Für den Akkubetrieb hat das deutliche Folgen. Mit einer Zelle von 3\,Ah ergibt sich bei 70\,mA eine rechnerische Laufzeit von etwa 43 Stunden, also knapp zwei Tagen. Bei 5\,mA wären es etwa 600 Stunden oder 25 Tage. Wandlerverluste des Batteriemanagements und die Phasen mit aktiver Erkennung sind in dieser Überschlagsrechnung nicht berücksichtigt; die tatsächlichen Laufzeiten liegen daher darunter. Ein sinnvoller Akkubetrieb ist mit dem aktuellen Aufbau somit nicht möglich.
+
+Der Grund dafür liegt in der Hardware und nicht in der Software: Ein zuverlässiges Abschalten der Kamera erfordert entweder einen mit dem Mikrocontroller verbundenen PWDN-Pin oder eine schaltbare Versorgung der Kamera, beispielsweise über einen MOSFET, der von einem GPIO des ESP32-S3 angesteuert wird. Beide Varianten sind Ansatzpunkte für eine Weiterentwicklung (siehe Abschnitt~\ref{abschluss}).

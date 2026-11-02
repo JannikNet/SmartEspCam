@@ -1,26 +1,31 @@
 #include <pir.h>
 #include <driver/gpio.h>
 #include <esp_sleep.h>
+#include <Arduino.h>
+#include <driver/rtc_io.h>
 
-// Modernes C++: constexpr statt C-Makro, typsicher für ESP-IDF
-constexpr gpio_num_t pirPin = GPIO_NUM_3; // gpio3 ist D2 | gpio2 ist D1
+int pirPin = 2; //  gpio3 ist D2 | gpio2 ist D1
+gpio_num_t gpioPin =  GPIO_NUM_2;
 
-void initPir() {
-    // Nutzung der ESP-IDF HAL anstelle von pinMode für sauberes Power-Management
-    gpio_config_t io_conf = {};
-    io_conf.intr_type = GPIO_INTR_DISABLE;
-    io_conf.mode = GPIO_MODE_INPUT;
-    io_conf.pin_bit_mask = (1ULL << pirPin);
-    io_conf.pull_down_en = GPIO_PULLDOWN_ENABLE;
-    io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
-    gpio_config(&io_conf);
+void initPir(){
+    pinMode(pirPin, INPUT_PULLDOWN);   
+    rtc_gpio_pulldown_en(gpioPin); //Pin im Ruhezustand aktiv auf LOW
+    rtc_gpio_pullup_dis(gpioPin); //schaltet den Pullup aus
 }
 
-int lesePir() {
-    return gpio_get_level(pirPin);
+bool lesePir(){
+
+    //pirWert = digitalRead(pirPinBackup); 
+    //Serial.print("PIR-backupmodu (falls dieser mehr sinn macht als der aktuell konfigurierte ist der an pin3 angeschlossen): ");
+    //Serial.println(pirWert);
+    if(digitalRead(pirPin)==1){
+        return true;
+    };  
+    return false;
+
 }
 
 void configPirWakeup() {
     // ext0 weckt den ESP32-S3 aus dem Deep Sleep, wenn der Pin HIGH (1) geht
-    esp_sleep_enable_ext0_wakeup(pirPin, 1);
+    esp_sleep_enable_ext0_wakeup(gpioPin, 1);
 }
