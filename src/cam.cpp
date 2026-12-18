@@ -100,9 +100,9 @@ int initCamera() {    //erste initlailisierung, die methode  deinit die kamera a
   s->set_whitebal(s, 1);       // 0 = disable , 1 = enable
   s->set_awb_gain(s, 1);       // 0 = disable , 1 = enable
   s->set_wb_mode(s, 0);        // 0 to 4 - if awb_gain enabled (0 - Auto, 1 - Sunny, 2 - Cloudy, 3 - Office, 4 - Home)
-  s->set_exposure_ctrl(s, 0);  // 0 = disable , 1 = enable
+  s->set_exposure_ctrl(s, 1);  // 0 = disable , 1 = enable
   s->set_aec2(s, 0);           // 0 = disable , 1 = enable
-  s->set_ae_level(s, 0);       // -2 to 2
+  s->set_ae_level(s, 1);       // -2 to 2
   s->set_aec_value(s, 1200);    // 0 to 1200
   s->set_gain_ctrl(s, 1);      // 0 = disable , 1 = enable
   s->set_agc_gain(s, 20);       // 0 to 30
@@ -209,7 +209,7 @@ void takePhotoToSD(float person_score_f) {        //takes photos and saves them 
   //CamFullPower(); 
   if(camera_sign && sd_sign){      
 
-    sprintf(filename, "/bilder/i%ds%03ld.jpg", imageCount,lroundf(person_score_f * 100));
+    sprintf(filename, "/bilder/%ds%03ld.jpg", imageCount,lroundf(person_score_f * 100));
     photo_save(filename);
     Serial.printf("Saved picture：%s\n", filename);      
     imageCount++;   

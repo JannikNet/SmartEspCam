@@ -86,13 +86,13 @@ void Task1(void *parameter)
 
 
 
-      if ((person_score_f >= 0.5 || pirWert == true) && lichtAn == false)
+      if (((person_score_f >= 0.1 && person_score_f < 0.5)|| pirWert == true) && lichtAn == false)
       {
         hueSetLight(HUE_USERNAME, LICHT_ID, true);
         lichtAn = true;
-        listenCounter = -50;
+        
       }
-      else if (person_score_f <= 0.4 && lichtAn == true)
+      else if (listenCounter > 100 && person_score_f <= 0.1 && lichtAn == true && pirWert == false)
       {
         hueSetLight(HUE_USERNAME, LICHT_ID, false);
         lichtAn = false;

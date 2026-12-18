@@ -45,10 +45,14 @@ Weboberfläche erlaubt das Auslösen von Aufnahmen und einfache Konfiguration.
 
 ## Hardware
 
+> **Quelle der Wahrheit ist der Code**, nicht diese Liste. Pins, Auflösung usw.
+> ändern sich während der Entwicklung — vor Aussagen dazu immer im Code
+> nachsehen (z.B. PIR-Pin in `src/pir.cpp`, Kamera-Pins in `include/camera_pins.h`).
+
 - **Board:** Seeed XIAO ESP32S3 Sense (ESP32-S3, 8 MB PSRAM)
 - **Kamera:** OV2640 (Sensor des XIAO Sense), Betrieb in Graustufen (aktuell
   `FRAMESIZE_96X96` — passend zur Eingabegröße des KI-Modells)
-- **Bewegungsmelder:** HC-SR501 PIR an GPIO3 (D2)
+- **Bewegungsmelder:** HC-SR501 PIR (Pin siehe `src/pir.cpp`)
 - **microSD-Karte:** SPI-Bus — CS=GPIO21, SCK=GPIO7, MISO=GPIO8, MOSI=GPIO9
 - **Stromversorgung:** 5V/2A Lade-/Entlade-Modul (Typ-C) mit 4,2-V-Li-Akku (siehe `bms/` im OneDrive-Material)
 
@@ -108,7 +112,11 @@ Das begleitende Material liegt unter:
 `C:\Users\JNett\OneDrive\Projektarbeit 2  smartEsp cam`
 
 ### Studienarbeit / Ausarbeitung
-- `Projektarbeit_Ai_basierte_Smarthome_Lichtsteuerung.pdf` — die eigentliche Projektarbeit/Ausarbeitung
+> Die Ausarbeitung wird in **Overleaf** geschrieben. Lokale Dateien sind nur
+> manuelle Kopien und können veraltet sein — bei Widersprüchen zählt der Text,
+> den der Nutzer aktuell einfügt, bzw. nachfragen.
+
+- `Projektarbeit_Ai_basierte_Smarthome_Lichtsteuerung.pdf` — die eigentliche Projektarbeit/Ausarbeitung (lokale Kopie, evtl. veraltet)
 - `Expose_Projektarbeit_Smarthome_Lichtsteuerung.pdf` — Exposé / Themenvorstellung
 
 ### Datenblätter & Referenzhandbücher (PDF)
